@@ -1,0 +1,155 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  color: #333;
+}
+
+.container {
+  max-width: 500px;
+  width: 100%;
+}
+
+header {
+  text-align: center;
+  margin-bottom: 30px;
+  color: white;
+}
+
+header h1 {
+  font-size: 28px;
+  margin-bottom: 10px;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+}
+
+.subtitle {
+  font-size: 16px;
+  opacity: 0.9;
+}
+
+.poll-card {
+  background: white;
+  border-radius: 20px;
+  padding: 30px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+}
+
+.question {
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+  margin-bottom: 25px;
+  color: #2c3e50;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.option-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 18px 20px;
+  border: 2px solid #e1e5e9;
+  border-radius: 12px;
+  background: #f8f9fa;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-size: 16px;
+  font-weight: 600;
+  color: #2c3e50;
+}
+
+.option-btn:hover {
+  border-color: #764ba2;
+  background: #f0f0ff;
+  transform: translateY(-2px);
+}
+
+.option-btn.selected {
+  border-color: #764ba2;
+  background: #e8e2f7;
+  color: #6b21a8;
+  box-shadow: 0 0 15px rgba(118, 75, 162, 0.3);
+}
+
+.option-text {
+  flex: 1;
+}
+
+.vote-count {
+  font-size: 18px;
+  font-weight: 700;
+  color: #764ba2;
+}
+
+.status {
+  margin-bottom: 20px;
+  padding: 12px;
+  border-radius: 8px;
+  text-align: center;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.status-active {
+  background: #d4edda;
+  color: #155724;
+  border: 1px solid #c3e6cb;
+}
+
+.status-inactive {
+  background: #e2e3e5;
+  color: #383d41;
+  border: 1px solid #d6d8db;
+}
+
+.status-error {
+  background: #f8d7da;
+  color: #721c24;
+  border: 1px solid #f5c6cb;
+}
+
+.total-votes {
+  text-align: center;
+  font-size: 14px;
+  color: #6c757d;
+  margin-top: 10px;
+}
+
+footer {
+  text-align: center;
+  margin-top: 25px;
+  color: rgba(255,255,255,0.8);
+  font-size: 14px;
+}
+
+@media (max-width: 480px) {
+  .poll-card {
+    padding: 20px;
+  }
+  
+  header h1 {
+    font-size: 24px;
+  }
+  
+  .option-btn {
+    padding: 15px 16px;
+    font-size: 15px;
+  }
+}

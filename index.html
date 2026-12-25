@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Опрос: Уходить ли мне с YouTube?</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🎬 Опрос о моей карьере на YouTube</h1>
+      <p class="subtitle">Помоги мне решить: уходить с YouTube или остаться?</p>
+    </header>
+
+    <div class="poll-card">
+      <div class="question">Уходить ли мне с YouTube?</div>
+
+      <div class="options">
+        <button class="option-btn" id="option-yes" data-value="yes">
+          <span class="option-text">Да, уходить с YouTube</span>
+          <span class="vote-count" id="count-yes">0</span>
+        </button>
+
+        <button class="option-btn" id="option-no" data-value="no">
+          <span class="option-text">Нет, остаться на YouTube</span>
+          <span class="vote-count" id="count-no">0</span>
+        </button>
+      </div>
+
+      <div class="status" id="status"></div>
+
+      <div class="total-votes" id="total-votes">Всего голосов: 0</div>
+    </div>
+
+    <footer>
+      <p>Вы можете изменить свой выбор в любой момент.</p>
+    </footer>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, onValue, set, push, serverTimestamp, query, orderByChild, limitToLast } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+  apiKey: "AIzaSyDWEgAzdKVuD0ytuV_EVOXOPvRJEC2HxLs",
+  authDomain: "survey-1f78b.firebaseapp.com",
+  databaseURL: "https://survey-1f78b-default-rtdb.firebaseio.com",
+  projectId: "survey-1f78b",
+  storageBucket: "survey-1f78b.firebasestorage.app",
+  messagingSenderId: "454309153270",
+  appId: "1:454309153270:web:0f47172674d7c40ece5fd7"
+};
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const votesRef = ref(db, 'votes');
+
+    // Элементы DOM
+    const btnYes = document.getElementById('option-yes');
+    const btnNo = document.getElementById('option-no');
+    const countYes = document.getElementById('count-yes');
+    const countNo = document.getElementById('count-no');
+    const status = document.getElementById('status');
+    const totalVotes = document.getElementById('total-votes');
+
+    let userVote = null; // 'yes' | 'no' | null
+    let hasVoted = false;
+
+    // Обновление интерфейса
+    function updateUI(snapshot) {
+      const data = snapshot.val() || {};
+      const votes = Object.values(data);
+      let yesCount = 0;
+      let noCount = 0;
+
+      votes.forEach(v => {
+        if (v.choice === 'yes') yesCount++;
+        if (v.choice === 'no') noCount++;
+      });
+
+      countYes.textContent = yesCount;
+      countNo.textContent = noCount;
+      totalVotes.textContent = `Всего голосов: ${yesCount + noCount}`;
+
+      // Подсветка выбранного варианта пользователя
+      btnYes.classList.toggle('selected', userVote === 'yes');
+      btnNo.classList.toggle('selected', userVote === 'no');
+
+      if (userVote === 'yes') {
+        status.textContent = 'Ваш голос: Да, уходить с YouTube ✅';
+        status.className = 'status status-active';
+      } else if (userVote === 'no') {
+        status.textContent = 'Ваш голос: Нет, остаться на YouTube ✅';
+        status.className = 'status status-active';
+      } else {
+        status.textContent = 'Вы ещё не голосовали';
+        status.className = 'status status-inactive';
+      }
+    }
+
+    onValue(votesRef, (snapshot) => {
+      updateUI(snapshot);
+    });
+
+    async function vote(choice) {
+      if (!hasVoted) {
+        try {
+          await push(votesRef, {
+            choice: choice,
+            timestamp: serverTimestamp()
+          });
+          userVote = choice;
+          hasVoted = true;
+        } catch (error) {
+          console.error('Ошибка при голосовании:', error);
+          status.textContent = 'Ошибка при отправке голоса. Попробуйте снова.';
+          status.className = 'status status-error';
+        }
+      } else {
+        status.textContent = 'Изменение голоса...';
+        try {
+          await push(votesRef, {
+            choice: choice,
+            changedFrom: userVote,
+            timestamp: serverTimestamp()
+          });
+          userVote = choice;
+        } catch (error) {
+          console.error('Ошибка при изменении голоса:', error);
+          status.textContent = 'Ошибка при изменении голоса.';
+          status.className = 'status status-error';
+        }
+      }
+    }
+
+    btnYes.addEventListener('click', () => vote('yes'));
+    btnNo.addEventListener('click', () => vote('no'));
+  </script>
+</body>
+</html>
