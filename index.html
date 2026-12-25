@@ -17,19 +17,20 @@
       <div class="question">Уходить ли мне?</div>
 
       <div class="options">
-        <button class="option-btn" id="option-yes" data-value="yes">
-          <span class="option-text">Нет, я не собираюсь тратить время на тебя это пустая трата времени</span>
+        <!-- value="leave"  → «Да, уходить» -->
+        <button class="option-btn" id="option-yes" data-value="leave">
+          <span class="option-text">Да, продолжай — ты меня мотивируешь</span>
           <span class="vote-count" id="count-yes">0</span>
         </button>
 
-        <button class="option-btn" id="option-no" data-value="no">
-          <span class="option-text">Да, продолжай ты меня мотивируешь</span>
+        <!-- value="stay"  → «Нет, остаться» -->
+        <button class="option-btn" id="option-no" data-value="stay">
+          <span class="option-text">Нет, это пустая трата времени</span>
           <span class="vote-count" id="count-no">0</span>
         </button>
       </div>
 
       <div class="status" id="status"></div>
-
       <div class="total-votes" id="total-votes">Всего голосов: 0</div>
     </div>
 
@@ -40,58 +41,58 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, onValue, set, push, serverTimestamp, query, orderByChild, limitToLast } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import {
+      getDatabase, ref, onValue, set, get, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
-  apiKey: "AIzaSyDWEgAzdKVuD0ytuV_EVOXOPvRJEC2HxLs",
-  authDomain: "survey-1f78b.firebaseapp.com",
-  databaseURL: "https://survey-1f78b-default-rtdb.firebaseio.com",
-  projectId: "survey-1f78b",
-  storageBucket: "survey-1f78b.firebasestorage.app",
-  messagingSenderId: "454309153270",
-  appId: "1:454309153270:web:0f47172674d7c40ece5fd7"
-};
+      apiKey: "AIzaSyDWEgAzdKVuD0ytuV_EVOXOPvRJEC2HxLs",
+      authDomain: "survey-1f78b.firebaseapp.com",
+      databaseURL: "https://survey-1f78b-default-rtdb.firebaseio.com",
+      projectId: "survey-1f78b",
+      storageBucket: "survey-1f78b.firebasestorage.app",
+      messagingSenderId: "454309153270",
+      appId: "1:454309153270:web:0f47172674d7c40ece5fd7"
+    };
 
     const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
+    const db  = getDatabase(app);
     const votesRef = ref(db, 'votes');
 
-    // Элементы DOM
-    const btnYes = document.getElementById('option-yes');
-    const btnNo = document.getElementById('option-no');
-    const countYes = document.getElementById('count-yes');
-    const countNo = document.getElementById('count-no');
-    const status = document.getElementById('status');
+    // DOM
+    const btnYes     = document.getElementById('option-yes');
+    const btnNo      = document.getElementById('option-no');
+    const countYes   = document.getElementById('count-yes');
+    const countNo    = document.getElementById('count-no');
+    const status     = document.getElementById('status');
     const totalVotes = document.getElementById('total-votes');
 
-    let userVote = null; // 'yes' | 'no' | null
-    let hasVoted = false;
+    /* ---------- 1. Уникальный ID устройства ---------- */
+    function getDeviceId() {
+      let id = localStorage.getItem('poll_device_id');
+      if (!id) {
+        id = (crypto.randomUUID && crypto.randomUUID()) ||
+             ('dev-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+        localStorage.setItem('poll_device_id', id);
+      }
+      return id;
+    }
+    const deviceId   = getDeviceId();
+    const myVoteRef  = ref(db, 'votes/' + deviceId);
 
-    // Обновление интерфейса
-    function updateUI(snapshot) {
-      const data = snapshot.val() || {};
-      const votes = Object.values(data);
-      let yesCount = 0;
-      let noCount = 0;
+    /* ---------- 2. Состояние ---------- */
+    let userVote = null; // 'leave' | 'stay' | null
 
-      votes.forEach(v => {
-        if (v.choice === 'yes') yesCount++;
-        if (v.choice === 'no') noCount++;
-      });
+    /* ---------- 3. Отрисовка статуса/подсветки ---------- */
+    function renderStatus() {
+      btnYes.classList.toggle('selected', userVote === 'leave');
+      btnNo .classList.toggle('selected', userVote === 'stay');
 
-      countYes.textContent = yesCount;
-      countNo.textContent = noCount;
-      totalVotes.textContent = `Всего голосов: ${yesCount + noCount}`;
-
-      // Подсветка выбранного варианта пользователя
-      btnYes.classList.toggle('selected', userVote === 'yes');
-      btnNo.classList.toggle('selected', userVote === 'no');
-
-      if (userVote === 'yes') {
-        status.textContent = 'Ваш голос: Да, уходить с YouTube ✅';
+      if (userVote === 'leave') {
+        status.textContent = 'Ваш голос: Да, уходить ✅';
         status.className = 'status status-active';
-      } else if (userVote === 'no') {
-        status.textContent = 'Ваш голос: Нет, остаться на YouTube ✅';
+      } else if (userVote === 'stay') {
+        status.textContent = 'Ваш голос: Нет, остаться ✅';
         status.className = 'status status-active';
       } else {
         status.textContent = 'Вы ещё не голосовали';
@@ -99,43 +100,60 @@
       }
     }
 
+    /* ---------- 4. Обновление счётчиков по всей БД ---------- */
     onValue(votesRef, (snapshot) => {
-      updateUI(snapshot);
+      const data = snapshot.val() || {};
+      let leaveCount = 0, stayCount = 0;
+
+      // каждая запись = один уникальный deviceId
+      Object.values(data).forEach(v => {
+        if (!v) return;
+        if (v.choice === 'leave') leaveCount++;
+        else if (v.choice === 'stay') stayCount++;
+      });
+
+      countYes.textContent = leaveCount;
+      countNo.textContent  = stayCount;
+      totalVotes.textContent = `Всего голосов: ${leaveCount + stayCount}`;
     });
 
+    /* ---------- 5. Чтение голоса этого устройства ---------- */
+    get(myVoteRef)
+      .then(snap => {
+        if (snap.exists()) userVote = snap.val().choice;
+        renderStatus();
+      })
+      .catch(err => {
+        console.error('Не удалось прочитать ваш голос:', err);
+        renderStatus();
+      });
+
+    /* ---------- 6. Голосование ---------- */
     async function vote(choice) {
-      if (!hasVoted) {
-        try {
-          await push(votesRef, {
-            choice: choice,
-            timestamp: serverTimestamp()
-          });
-          userVote = choice;
-          hasVoted = true;
-        } catch (error) {
-          console.error('Ошибка при голосовании:', error);
-          status.textContent = 'Ошибка при отправке голоса. Попробуйте снова.';
-          status.className = 'status status-error';
-        }
-      } else {
-        status.textContent = 'Изменение голоса...';
-        try {
-          await push(votesRef, {
-            choice: choice,
-            changedFrom: userVote,
-            timestamp: serverTimestamp()
-          });
-          userVote = choice;
-        } catch (error) {
-          console.error('Ошибка при изменении голоса:', error);
-          status.textContent = 'Ошибка при изменении голоса.';
-          status.className = 'status status-error';
-        }
+      // Клик по уже выбранному варианту — ничего не делаем
+      if (choice === userVote) return;
+
+      const previous = userVote;
+      userVote = choice;
+      renderStatus();
+
+      try {
+        await set(myVoteRef, {
+          choice: choice,
+          timestamp: serverTimestamp(),
+          ...(previous ? { changedFrom: previous } : {})
+        });
+      } catch (err) {
+        console.error('Ошибка при голосовании:', err);
+        userVote = previous;           // откатываем локальное состояние
+        renderStatus();
+        status.textContent = 'Ошибка при отправке голоса. Попробуйте снова.';
+        status.className = 'status status-error';
       }
     }
 
-    btnYes.addEventListener('click', () => vote('yes'));
-    btnNo.addEventListener('click', () => vote('no'));
+    btnYes.addEventListener('click', () => vote('leave'));
+    btnNo .addEventListener('click', () => vote('stay'));
   </script>
 </body>
 </html>
